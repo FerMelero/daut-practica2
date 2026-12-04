@@ -8,7 +8,7 @@
       "typeVersion": 2.2,
       "position": [
         0,
-        300
+        330
       ],
       "parameters": {
         "httpMethod": "POST",
@@ -30,8 +30,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        260,
-        300
+        240,
+        330
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
@@ -45,8 +45,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        520,
-        300
+        480,
+        330
       ],
       "parameters": {
         "conditions": {
@@ -75,8 +75,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        780,
-        200
+        1000,
+        330
       ],
       "parameters": {
         "method": "GET",
@@ -93,8 +93,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1040,
-        200
+        1260,
+        330
       ],
       "parameters": {
         "mode": "manual",
@@ -147,8 +147,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1300,
-        200
+        1520,
+        330
       ],
       "parameters": {
         "rules": {
@@ -252,8 +252,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1560,
-        40
+        1800,
+        130
       ],
       "parameters": {
         "mode": "manual",
@@ -276,8 +276,8 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        1820,
-        240
+        2080,
+        330
       ],
       "parameters": {
         "mode": "append",
@@ -290,8 +290,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1560,
-        180
+        1800,
+        270
       ],
       "parameters": {
         "mode": "manual",
@@ -314,8 +314,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1560,
-        320
+        1800,
+        410
       ],
       "parameters": {
         "mode": "manual",
@@ -338,8 +338,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1560,
-        460
+        1800,
+        550
       ],
       "parameters": {
         "mode": "manual",
@@ -362,8 +362,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1040,
-        360
+        1260,
+        570
       ],
       "parameters": {
         "respondWith": "json",
@@ -379,8 +379,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        780,
-        460
+        720,
+        520
       ],
       "parameters": {
         "respondWith": "json",
@@ -396,8 +396,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2080,
-        240
+        2400,
+        330
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
@@ -411,8 +411,8 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        2340,
-        240
+        2660,
+        330
       ],
       "parameters": {
         "resource": "sheet",
@@ -560,8 +560,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2600,
-        240
+        2920,
+        330
       ],
       "parameters": {
         "conditions": {
@@ -590,8 +590,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
-        2860,
-        160
+        3180,
+        230
       ],
       "parameters": {
         "source": "database",
@@ -664,8 +664,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        3120,
-        240
+        3440,
+        330
       ],
       "parameters": {
         "respondWith": "json",
@@ -677,50 +677,50 @@
     },
     {
       "id": "7dc6768a-7ec0-40da-9040-8356b49e9fce",
-      "name": "Sticky Note fe1634be",
+      "name": "Zona 1: recepción y validación",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -32,
-        208
+        -60,
+        130
       ],
       "parameters": {
         "content": "## Zona 1: recepción y validación\nWebhook POST con Header Auth (X-API-Key). Si falta o es incorrecta, el propio nodo responde 403. El nodo Code devuelve todos los errores a la vez (400).",
         "color": 4,
-        "width": 944,
-        "height": 384
+        "width": 980,
+        "height": 600
       }
     },
     {
       "id": "8ee27d13-61d5-4cce-bc93-548df862ff99",
-      "name": "Sticky Note 9e9ee5d8",
+      "name": "Zona 2: enriquecimiento y SLA",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        752,
-        -48
+        960,
+        0
       ],
       "parameters": {
         "content": "## Zona 2: enriquecimiento y SLA\nGET a JSONPlaceholder para obtener responsable y email. Si el usuario no existe sale por la salida de error (422). El Switch asigna las horas de SLA y el Merge (Append) reúne las ramas.",
         "color": 5,
-        "width": 1200,
-        "height": 640
+        "width": 1340,
+        "height": 760
       }
     },
     {
       "id": "1762a55f-d598-4fca-bbd2-d5c5ee78e36a",
-      "name": "Sticky Note d89339ba",
+      "name": "Zona 3: registro, aviso y respuesta",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2048,
-        64
+        2340,
+        100
       ],
       "parameters": {
         "content": "## Zona 3: registro, aviso y respuesta\nSe guarda en la hoja incidencias. Si es crítica se llama al notificador (02) sin esperar. Respuesta 201 con id, vence y responsable.",
         "color": 6,
-        "width": 1200,
-        "height": 304
+        "width": 1340,
+        "height": 520
       }
     }
   ],
@@ -939,9 +939,10 @@
     "executionOrder": "v1",
     "availableInMCP": true,
     "errorWorkflow": "9si0LCUWj4N1TGad",
-    "timezone": "Europe/Madrid"
+    "timezone": "Europe/Madrid",
+    "binaryMode": "separate"
   },
-  "versionId": "f28ec189-cf99-4fc7-be5b-da268a4c8c8b",
+  "versionId": "d12cda27-b931-495d-a052-b2d5d3a4d1e9",
   "meta": {
     "aiBuilderAssisted": true,
     "builderVariant": "mcp"

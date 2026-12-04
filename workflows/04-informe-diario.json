@@ -8,7 +8,7 @@
       "typeVersion": 1.3,
       "position": [
         0,
-        160
+        190
       ],
       "parameters": {
         "rule": {
@@ -30,7 +30,7 @@
       "typeVersion": 4.7,
       "position": [
         280,
-        160
+        190
       ],
       "parameters": {
         "resource": "sheet",
@@ -63,7 +63,7 @@
       "typeVersion": 3.2,
       "position": [
         560,
-        300
+        330
       ],
       "parameters": {
         "mode": "append"
@@ -76,7 +76,7 @@
       "typeVersion": 4.7,
       "position": [
         280,
-        440
+        470
       ],
       "parameters": {
         "resource": "sheet",
@@ -109,7 +109,7 @@
       "typeVersion": 1,
       "position": [
         0,
-        440
+        470
       ],
       "parameters": {}
     },
@@ -120,7 +120,7 @@
       "typeVersion": 2,
       "position": [
         820,
-        300
+        330
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
@@ -134,8 +134,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1080,
-        300
+        1100,
+        330
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
@@ -149,8 +149,8 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        1340,
-        300
+        1460,
+        330
       ],
       "parameters": {
         "conditions": {
@@ -182,8 +182,8 @@
       "type": "n8n-nodes-base.convertToFile",
       "typeVersion": 1.1,
       "position": [
-        1600,
-        300
+        1720,
+        330
       ],
       "parameters": {
         "operation": "csv",
@@ -200,8 +200,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1860,
-        300
+        1980,
+        330
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
@@ -215,8 +215,8 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        2120,
-        300
+        2240,
+        330
       ],
       "parameters": {
         "resource": "email",
@@ -240,50 +240,50 @@
     },
     {
       "id": "a50d2f6f-5b67-45fd-b89e-d1f935917151",
-      "name": "Sticky Note 1a0e1a4b",
+      "name": "Zona 1: disparadores y lectura",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -32,
-        64
+        -40,
+        20
       ],
       "parameters": {
         "content": "## Zona 1: disparadores y lectura\nSchedule diario a las 08:00 y Manual Trigger para pruebas. Cada uno lee las dos hojas con Get Row(s) y Always Output Data, y se unen con Merge (Append).",
         "color": 4,
-        "width": 720,
-        "height": 512
+        "width": 760,
+        "height": 620
       }
     },
     {
       "id": "047f5a7d-3c8b-4030-a5c7-d2a4b2f616ec",
-      "name": "Sticky Note 1538befc",
+      "name": "Zona 2: filtro de 24 h y métricas",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        784,
-        208
+        760,
+        130
       ],
       "parameters": {
         "content": "## Zona 2: filtro de 24 h y métricas\nSolo se conservan las filas de las últimas 24 h (fechas ISO con desfase). El Code devuelve un item por servicio y otro con el resumen de incidencias y el estado_global.",
         "color": 5,
-        "width": 416,
-        "height": 224
+        "width": 620,
+        "height": 420
       }
     },
     {
       "id": "45a03060-efcd-46af-8e80-ff3e5290b738",
-      "name": "Sticky Note d4a67dc5",
+      "name": "Zona 3: CSV, informe HTML y envío",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1312,
-        208
+        1420,
+        130
       ],
       "parameters": {
         "content": "## Zona 3: CSV, informe HTML y envío\nEl CSV lleva una fila por servicio. El HTML colorea la disponibilidad (verde desde 99 %, naranja 95-99 %, rojo por debajo de 95 %). Se envía con el CSV adjunto.",
         "color": 6,
-        "width": 944,
-        "height": 224
+        "width": 1000,
+        "height": 420
       }
     }
   ],
@@ -417,7 +417,7 @@
     "errorWorkflow": "9si0LCUWj4N1TGad",
     "timezone": "Europe/Madrid"
   },
-  "versionId": "be2d68c9-0c70-4e20-a76b-bcd4fa965869",
+  "versionId": "199079db-fde8-4f78-9db5-aa20574ada63",
   "meta": {
     "aiBuilderAssisted": true,
     "builderVariant": "mcp"
