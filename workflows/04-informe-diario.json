@@ -1,0 +1,428 @@
+{
+  "name": "04-informe-diario",
+  "nodes": [
+    {
+      "id": "8276e646-0da1-4b93-815a-1227e201932f",
+      "name": "Programación diaria 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        160
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "6d71d686-45f3-4902-963e-7c825862ad60",
+      "name": "Leer hoja checks",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        280,
+        160
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1nAf51Nr-C3DwUqhtvX8-mLVPXrsWg-rIxf10EqUHffk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "checks"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "U2jQpJHKWbNKMVb3",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "487406af-2972-4ca6-946b-aff25af8fb7d",
+      "name": "Unir checks e incidencias",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        560,
+        300
+      ],
+      "parameters": {
+        "mode": "append"
+      }
+    },
+    {
+      "id": "5e245db0-29af-41bb-8443-2760465560e0",
+      "name": "Leer hoja incidencias",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        280,
+        440
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1nAf51Nr-C3DwUqhtvX8-mLVPXrsWg-rIxf10EqUHffk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "incidencias"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "U2jQpJHKWbNKMVb3",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f3148ff1-f988-4e3c-a0e7-dad2ff99bb23",
+      "name": "Ejecución manual (pruebas)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        440
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "467f3656-a4a2-4d8d-bed7-96e5daf454e8",
+      "name": "Filtrar últimas 24 h",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Conserva solo las filas de las últimas 24 h. Las fechas son ISO 8601 con desfase (los checks antiguos llevan -05:00).\n// Las filas vacías (hoja sin datos con Always Output Data) se descartan. Si no queda nada, pasa un item \"vacio\" para que el informe se envíe igualmente.\nconst limite = Date.now() - 24 * 60 * 60 * 1000;\nconst filas = [];\nfor (const item of $input.all()) {\n  const f = item.json;\n  const hoja = f.timestamp ? 'checks' : (f.creada ? 'incidencias' : null);\n  if (!hoja) continue;\n  const t = new Date(f.timestamp || f.creada).getTime();\n  if (isNaN(t) || t < limite) continue;\n  filas.push({ json: Object.assign({}, f, { hoja: hoja, t: t }) });\n}\nreturn filas.length > 0 ? filas : [{ json: { vacio: true } }];"
+      }
+    },
+    {
+      "id": "ade507ff-44b6-416b-b250-aec0354de104",
+      "name": "Calcular métricas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Un item por servicio con sus métricas y un último item con el resumen de incidencias y el estado_global.\nconst filas = $input.all().map((i) => i.json).filter((f) => !f.vacio);\nconst checks = filas.filter((f) => f.hoja === 'checks').sort((a, b) => a.t - b.t);\nconst incidencias = filas.filter((f) => f.hoja === 'incidencias');\nconst ahora = Date.now();\nconst redondear1 = (n) => Math.round(n * 10) / 10;\nconst peso = { 'OK': 0, 'DEGRADADO': 1, 'CAÍDO': 2 };\n\nconst porServicio = {};\nconst orden = [];\nfor (const c of checks) {\n  if (!porServicio[c.servicio]) { porServicio[c.servicio] = []; orden.push(c.servicio); }\n  porServicio[c.servicio].push(c);\n}\n\nconst servicios = orden.map((nombre) => {\n  const lista = porServicio[nombre];\n  const total = lista.length;\n  const caidas = lista.filter((c) => c.estado === 'CAÍDO').length;\n  const disponibles = lista.filter((c) => c.estado === 'OK' || c.estado === 'DEGRADADO').length;\n  // Latencias solo de los checks con respuesta HTTP (http_status informado).\n  const lat = lista\n    .filter((c) => c.http_status !== undefined && c.http_status !== null && String(c.http_status).trim() !== '')\n    .filter((c) => c.latencia_ms !== undefined && c.latencia_ms !== null && String(c.latencia_ms).trim() !== '' && !isNaN(Number(c.latencia_ms)))\n    .map((c) => Number(c.latencia_ms))\n    .sort((a, b) => a - b);\n  const media = lat.length > 0 ? redondear1(lat.reduce((s, x) => s + x, 0) / lat.length) : null;\n  // Percentil 95, método del rango más cercano: posición = ceil(95 * n / 100), contando desde 1.\n  const p95 = lat.length > 0 ? lat[Math.ceil(95 * lat.length / 100) - 1] : null;\n  return {\n    servicio: nombre,\n    checks: total,\n    caidas: caidas,\n    disponibilidad_pct: redondear1(disponibles / total * 100),\n    latencia_media_ms: media,\n    latencia_p95_ms: p95,\n    estado_actual: lista[lista.length - 1].estado\n  };\n});\n\n// Estado global = el peor estado actual de todos los servicios.\nlet estadoGlobal = 'SIN DATOS';\nif (servicios.length > 0) {\n  estadoGlobal = servicios.reduce((peor, s) => (peso[s.estado_actual] > peso[peor] ? s.estado_actual : peor), servicios[0].estado_actual);\n}\n\nconst sev = { critica: 0, alta: 0, media: 0, baja: 0 };\nfor (const i of incidencias) {\n  if (sev[i.severidad] !== undefined) sev[i.severidad] = sev[i.severidad] + 1;\n}\nconst abiertas = incidencias.filter((i) => i.estado === 'ABIERTA');\nconst vencidas = abiertas.filter((i) => new Date(i.vence).getTime() < ahora);\n\nconst resumen = {\n  fecha: $now.toFormat('yyyy-MM-dd'),\n  estado_global: estadoGlobal,\n  sin_datos: checks.length === 0 && incidencias.length === 0,\n  incidencias_total: incidencias.length,\n  incidencias_criticas: sev.critica,\n  incidencias_altas: sev.alta,\n  incidencias_medias: sev.media,\n  incidencias_bajas: sev.baja,\n  incidencias_abiertas: abiertas.length,\n  incidencias_vencidas: vencidas.length\n};\n\n// Sin checks no hay servicios: se deja una fila marcadora para que el CSV y el correo se generen igualmente.\nif (servicios.length === 0) {\n  servicios.push({ servicio: 'Sin datos en las últimas 24 h', checks: 0, caidas: 0, disponibilidad_pct: null, latencia_media_ms: null, latencia_p95_ms: null, estado_actual: null });\n}\nreturn servicios.concat([resumen]).map((o) => ({ json: o }));"
+      }
+    },
+    {
+      "id": "21b8d5b4-2a46-477f-8e82-a19a45b93d0c",
+      "name": "Solo filas de servicio",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1340,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.servicio }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "96cb68bc-a86d-4884-96de-53a19bd9fc3d",
+      "name": "Generar CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1600,
+        300
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "=informe_{{ $now.toFormat('yyyy-MM-dd') }}.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "id": "da9a9515-8d2a-444b-ad62-bac349cd726f",
+      "name": "Construir informe HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1860,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Construye asunto y cuerpo HTML con los items de \"Calcular métricas\" y conserva el CSV (binario) para adjuntarlo.\nconst datos = $('Calcular métricas').all().map((i) => i.json);\nconst servicios = datos.filter((d) => d.servicio !== undefined);\nconst r = datos.find((d) => d.estado_global !== undefined);\n\nconst esc = (s) => String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n// Verde desde 99 %, naranja entre 95 % y 99 %, rojo por debajo de 95 %.\nconst colorDisp = (p) => (p >= 99 ? '#2e7d32' : (p >= 95 ? '#ef6c00' : '#c62828'));\nconst colorEstado = (e) => (e === 'OK' ? '#2e7d32' : (e === 'DEGRADADO' ? '#ef6c00' : (e === 'CAÍDO' ? '#c62828' : '#555555')));\nconst celda = 'border:1px solid #999;padding:6px 10px;';\nconst num = (v) => (v === null || v === undefined ? '-' : v);\n\nlet html = '<div style=\"font-family:Arial,sans-serif\">';\nhtml += '<h2>Informe de operaciones – ' + r.fecha + '</h2>';\nhtml += '<p>Estado global: <b style=\"color:' + colorEstado(r.estado_global) + '\">' + esc(r.estado_global) + '</b> (últimas 24 h)</p>';\n\nif (r.sin_datos) {\n  html += '<p><b>Sin datos en las últimas 24 h</b></p>';\n} else {\n  html += '<h3>Disponibilidad por servicio</h3>';\n  if (servicios.length === 1 && servicios[0].checks === 0) {\n    html += '<p>Sin datos de comprobaciones en las últimas 24 h</p>';\n  } else {\n    html += '<table style=\"border-collapse:collapse\"><tr>';\n    for (const h of ['Servicio', 'Checks', 'Caídas', 'Disponibilidad', 'Latencia media (ms)', 'Latencia p95 (ms)', 'Estado actual']) {\n      html += '<th style=\"' + celda + 'background:#eeeeee\">' + h + '</th>';\n    }\n    html += '</tr>';\n    for (const s of servicios) {\n      html += '<tr>'\n        + '<td style=\"' + celda + '\">' + esc(s.servicio) + '</td>'\n        + '<td style=\"' + celda + 'text-align:right\">' + s.checks + '</td>'\n        + '<td style=\"' + celda + 'text-align:right\">' + s.caidas + '</td>'\n        + '<td style=\"' + celda + 'text-align:right;font-weight:bold;color:#ffffff;background:' + colorDisp(s.disponibilidad_pct) + '\">' + s.disponibilidad_pct + ' %</td>'\n        + '<td style=\"' + celda + 'text-align:right\">' + num(s.latencia_media_ms) + '</td>'\n        + '<td style=\"' + celda + 'text-align:right\">' + num(s.latencia_p95_ms) + '</td>'\n        + '<td style=\"' + celda + 'font-weight:bold;color:' + colorEstado(s.estado_actual) + '\">' + esc(s.estado_actual) + '</td>'\n        + '</tr>';\n    }\n    html += '</table>';\n  }\n  html += '<h3>Incidencias (últimas 24 h)</h3>';\n  if (r.incidencias_total === 0) {\n    html += '<p>Sin incidencias en las últimas 24 h</p>';\n  } else {\n    html += '<ul>'\n      + '<li>Total: ' + r.incidencias_total + '</li>'\n      + '<li>Por severidad: crítica ' + r.incidencias_criticas + ', alta ' + r.incidencias_altas + ', media ' + r.incidencias_medias + ', baja ' + r.incidencias_bajas + '</li>'\n      + '<li>Abiertas: ' + r.incidencias_abiertas + '</li>'\n      + '<li>Vencidas: ' + r.incidencias_vencidas + '</li>'\n      + '</ul>';\n  }\n}\nhtml += '</div>';\n\nreturn [{\n  json: { asunto: 'Informe de operaciones – ' + r.fecha + ' – ' + r.estado_global, html: html },\n  binary: $input.first().binary\n}];"
+      }
+    },
+    {
+      "id": "2e3f1b62-c5dd-4f9c-85da-4e1beeeb6566",
+      "name": "Enviar informe por correo",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2120,
+        300
+      ],
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "n8n@ucjc-cloudops.local",
+        "toEmail": "fmeleromunoz@gmail.com",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "fileAttachments": "data"
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "pZ8ALMefSKZFu8tK",
+          "name": "SMTP account"
+        }
+      },
+      "webhookId": "64285b1a-1753-4720-938f-da63f7b638b9"
+    },
+    {
+      "id": "a50d2f6f-5b67-45fd-b89e-d1f935917151",
+      "name": "Sticky Note 1a0e1a4b",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        64
+      ],
+      "parameters": {
+        "content": "## Zona 1: disparadores y lectura\nSchedule diario a las 08:00 y Manual Trigger para pruebas. Cada uno lee las dos hojas con Get Row(s) y Always Output Data, y se unen con Merge (Append).",
+        "color": 4,
+        "width": 720,
+        "height": 512
+      }
+    },
+    {
+      "id": "047f5a7d-3c8b-4030-a5c7-d2a4b2f616ec",
+      "name": "Sticky Note 1538befc",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        784,
+        208
+      ],
+      "parameters": {
+        "content": "## Zona 2: filtro de 24 h y métricas\nSolo se conservan las filas de las últimas 24 h (fechas ISO con desfase). El Code devuelve un item por servicio y otro con el resumen de incidencias y el estado_global.",
+        "color": 5,
+        "width": 416,
+        "height": 224
+      }
+    },
+    {
+      "id": "45a03060-efcd-46af-8e80-ff3e5290b738",
+      "name": "Sticky Note d4a67dc5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1312,
+        208
+      ],
+      "parameters": {
+        "content": "## Zona 3: CSV, informe HTML y envío\nEl CSV lleva una fila por servicio. El HTML colorea la disponibilidad (verde desde 99 %, naranja 95-99 %, rojo por debajo de 95 %). Se envía con el CSV adjunto.",
+        "color": 6,
+        "width": 944,
+        "height": 224
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Programación diaria 08:00": {
+      "main": [
+        [
+          {
+            "node": "Leer hoja checks",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Leer hoja incidencias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer hoja checks": {
+      "main": [
+        [
+          {
+            "node": "Unir checks e incidencias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unir checks e incidencias": {
+      "main": [
+        [
+          {
+            "node": "Filtrar últimas 24 h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer hoja incidencias": {
+      "main": [
+        [
+          {
+            "node": "Unir checks e incidencias",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Ejecución manual (pruebas)": {
+      "main": [
+        [
+          {
+            "node": "Leer hoja checks",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Leer hoja incidencias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrar últimas 24 h": {
+      "main": [
+        [
+          {
+            "node": "Calcular métricas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular métricas": {
+      "main": [
+        [
+          {
+            "node": "Solo filas de servicio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Solo filas de servicio": {
+      "main": [
+        [
+          {
+            "node": "Generar CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generar CSV": {
+      "main": [
+        [
+          {
+            "node": "Construir informe HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Construir informe HTML": {
+      "main": [
+        [
+          {
+            "node": "Enviar informe por correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "9si0LCUWj4N1TGad",
+    "timezone": "Europe/Madrid"
+  },
+  "versionId": "be2d68c9-0c70-4e20-a76b-bcd4fa965869",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "id": "JjQTsYyfosSORCh7",
+  "tags": []
+}
