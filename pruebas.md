@@ -13,4 +13,4 @@
 | T9 | API válida, severidad crítica | Petición correcta | 201, vence a 4 h, fila nueva y correo | | |
 | T10 | Informe con datos | Ejecutar 04 tras varios ciclos | Correo con 6 filas y CSV adjunto | | |
 | T11 | Informe sin datos | Ejecutar 04 con hojas vacías | Correo con «Sin datos», sin error | | |
-| T12 | Error global | Nodo Code con throw new Error | Correo [ERROR n8n] con workflow y nodo | | |
+| T12 | Error global | Nodo Code con throw new Error | Correo [ERROR n8n] con workflow y nodo | Un workflow `test-error` publicado (Schedule cada minuto + Code con `throw new Error('fallo de prueba')`) y con Error Workflow = 05 provoca el correo con workflow `test-error`, nodo `Provocar fallo de prueba`, mensaje `fallo de prueba [line 1]` y enlace a la ejecución real. El workflow de prueba se eliminó después. | `evidencias/T12-correo-error.png` |
