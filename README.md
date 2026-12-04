@@ -23,7 +23,7 @@ Los datos compartidos viven en el libro de Google Sheets `n8n_practica2` (hojas 
 ```bash
 docker compose up -d   # n8n en http://localhost:5678
 ```
-Importar los JSON de `workflows/` y reasignar las credenciales (SMTP, Google Sheets, Header Auth). Hay que rellenar el destinatario de los correos, el ID del libro de Sheets y elegir el workflow `02-notificador` en el nodo que lo llama.
+Importar los JSON de `workflows/` y reasignar las credenciales (SMTP, Google Sheets, Header Auth). Hay que rellenar el destinatario de los correos (y un remitente que acepte el SMTP), el ID del libro de Sheets, elegir el workflow `02-notificador` en el nodo que lo llama y, en los Settings de 01–04, el **Error workflow** `05-manejador-errores`. Los IDs internos de los JSON son los de nuestra instancia y hay que reasignarlos al importar. Importar en este orden: 05, 02, 01.
 
 ## 3. Workflows
 
@@ -95,10 +95,14 @@ _Pendiente (Giordano)._
 La salida de error de un nodo gestiona un fallo previsto en un punto concreto: el flujo sigue ejecutándose y se decide qué hacer con ese caso (en el monitor, anotar que un servicio está CAÍDO). El Error Workflow es una red de seguridad global para fallos inesperados: el workflow que falla se detiene y se avisa a una persona con el contexto. La salida de error conviene cuando el error forma parte del negocio y el flujo debe continuar; el Error Workflow, cuando el fallo no estaba previsto y hay que enterarse.
 
 ## 6. Problemas encontrados y solución
-- **Correos con `undefined`.** Los nodos Set descartaban los demás campos del item. Se activó *Include Other Input Fields* en los Set de prefijo y de estado.
-- **El workflow llamado no se encontraba («Workflow does not exist»).** Había que elegir el 02 real en el desplegable del nodo Execute Workflow en lugar de dejar el marcador de posición.
-- **Columna `umbral_ms` en `checks`.** El nodo de Sheets estaba escribiendo todos los campos. Se pasó a mapear las 7 columnas manualmente.
+- **Correos con `undefined`.** Los nodos Set descartaban los demás campos del item. Se activó *Include Other Input Fields* en los Set de prefijo (02) y de estado (01).
+- **El workflow llamado no se encontraba («Workflow does not exist»).** El nodo Execute Workflow mostraba el nombre pero no tenía el ID real; había que elegir el 02 en el desplegable.
+- **Columna `umbral_ms` en `checks`.** El nodo de Sheets escribía todos los campos. Se pasó a mapear las 7 columnas manualmente.
 - **Credencial de Google Sheets desconectada.** Hubo que volver a autorizar la cuenta de Google desde la credencial.
+- **Rebote de correo a `example.com`.** El destinatario conservaba el marcador de posición del JSON; se sustituyó por el correo real.
+- **El Error Workflow no se disparaba al probar.** Con *Execute step* o *Execute workflow* (ejecución manual) no se activa. Hay que publicar el workflow de prueba y dejar que lo lance el Schedule.
+- **No se veía el estado anterior en el primer ciclo del anti-spam.** El 02 conservaba el estado de pruebas previas; se vació `staticData.estados` una vez antes de activar el 01.
+- **Zona horaria.** El n8n de pruebas usaba America/New_York por defecto, y los timestamps salían con horas de diferencia. Hay que fijar `GENERIC_TIMEZONE=Europe/Madrid` y la zona en los Settings de cada workflow.
 
 ## 7. Reparto de trabajo
 - **Fernando (FerMelero):** entorno, 05-manejador-errores, 02-notificador y 01-monitor-salud.
