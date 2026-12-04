@@ -4,22 +4,21 @@
     {
       "parameters": {
         "content": "## 02-notificador (sub-workflow)\nEntrada: `tipo` (estado|incidencia), `clave`, `estado`, `detalle`.\nSolo avisa si hay cambio de estado (Static Data). Devuelve `{notificado, motivo}` por item.",
-        "width": 560,
         "height": 150,
+        "width": 560,
         "color": 4
       },
-      "id": "1c77b5f1-eb55-7dc8-6146-8be37bd7b780",
+      "id": "a36e682b-14f5-45cc-88fc-67b945cdef60",
       "name": "Nota: contrato",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        0,
-        -220
+        -768,
+        -144
       ]
     },
     {
       "parameters": {
-        "inputSource": "workflowInputs",
         "workflowInputs": {
           "values": [
             {
@@ -37,26 +36,26 @@
           ]
         }
       },
-      "id": "88c75374-f4c6-9f9c-faa5-3a052c6506c9",
+      "id": "1719fd1d-7d53-4c97-a8ac-b8701cf26f06",
       "name": "Recibir avisos",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
-        0,
-        0
+        -768,
+        80
       ]
     },
     {
       "parameters": {
         "jsCode": "// Detecta cambios de estado con Static Data (solo persiste en ejecuciones NO manuales).\nconst sd = $getWorkflowStaticData('global');\nif (!sd.estados) sd.estados = {};\nconst out = [];\nfor (const it of $input.all()) {\n  const { tipo, clave, estado, detalle } = it.json;\n  let anterior = null, notificar = false, motivo = '', aviso = '';\n  if (tipo === 'incidencia') {\n    notificar = true; motivo = 'Incidencia: siempre se notifica'; aviso = 'CRITICO'; anterior = '-';\n  } else {\n    anterior = sd.estados[clave] ?? null;\n    if (anterior === null) {\n      notificar = estado !== 'OK';\n      motivo = notificar ? 'Primera vez y no está OK' : 'Primera vez y está OK';\n    } else if (anterior !== estado) {\n      notificar = true; motivo = `Cambio ${anterior} -> ${estado}`;\n    } else {\n      motivo = 'Sin cambios';\n    }\n    sd.estados[clave] = estado;\n    if (estado === 'CAÍDO') aviso = 'CRITICO';\n    else if (estado === 'DEGRADADO') aviso = 'AVISO';\n    else if (estado === 'OK') aviso = 'RECUPERADO';\n    // Solo es recuperación si veníamos de un estado no OK\n    if (notificar && estado === 'OK' && (anterior === null || anterior === 'OK')) notificar = false;\n  }\n  out.push({ json: { tipo, clave, estado, detalle, anterior: anterior ?? '(primera vez)', notificar, motivo, aviso } });\n}\nreturn out;"
       },
-      "id": "dcbe6517-9235-9099-2815-332d9b4b323f",
+      "id": "c75933fa-f90b-4b8d-832e-926d38957e49",
       "name": "Detectar cambio de estado",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        240,
-        0
+        -528,
+        80
       ]
     },
     {
@@ -65,7 +64,8 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict"
+            "typeValidation": "strict",
+            "version": 1
           },
           "conditions": [
             {
@@ -83,13 +83,13 @@
         },
         "options": {}
       },
-      "id": "2c17d9c7-b475-b1fa-2b0d-c4ca939de045",
+      "id": "8d266212-cf0e-49fe-b862-3375c10ca8f3",
       "name": "¿Hay que notificar?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        480,
-        0
+        -288,
+        80
       ]
     },
     {
@@ -101,7 +101,8 @@
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
-                  "typeValidation": "strict"
+                  "typeValidation": "strict",
+                  "version": 1
                 },
                 "conditions": [
                   {
@@ -124,7 +125,8 @@
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
-                  "typeValidation": "strict"
+                  "typeValidation": "strict",
+                  "version": 1
                 },
                 "conditions": [
                   {
@@ -147,7 +149,8 @@
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
-                  "typeValidation": "strict"
+                  "typeValidation": "strict",
+                  "version": 1
                 },
                 "conditions": [
                   {
@@ -169,13 +172,13 @@
         },
         "options": {}
       },
-      "id": "0446ff3c-4b58-b883-6059-c2975468d6f2",
+      "id": "863c55a1-87d9-4fc1-838d-92a223dd1ced",
       "name": "Tipo de aviso",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        720,
-        -80
+        -48,
+        0
       ]
     },
     {
@@ -190,16 +193,16 @@
             }
           ]
         },
-        "options": {},
-        "includeOtherFields": true
+        "includeOtherFields": true,
+        "options": {}
       },
-      "id": "bcdde96e-b11b-d3d6-d406-988d3eb66dba",
+      "id": "9bb141ce-8bdf-4024-8104-de52799552bf",
       "name": "Prefijo crítico",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        960,
-        -200
+        208,
+        -128
       ]
     },
     {
@@ -214,16 +217,16 @@
             }
           ]
         },
-        "options": {},
-        "includeOtherFields": true
+        "includeOtherFields": true,
+        "options": {}
       },
-      "id": "050e1687-25fa-1717-fbe0-ee953a17b93a",
+      "id": "182a162a-35e1-4b61-baf3-963a7021324d",
       "name": "Prefijo aviso",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        960,
-        -80
+        208,
+        0
       ]
     },
     {
@@ -238,52 +241,52 @@
             }
           ]
         },
-        "options": {},
-        "includeOtherFields": true
+        "includeOtherFields": true,
+        "options": {}
       },
-      "id": "ec8d4fa9-d69e-8750-4df9-7a0c65b6ffe4",
+      "id": "0bb6ed33-7306-4834-b4d1-93b7b8826d4b",
       "name": "Prefijo recuperado",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        960,
-        40
+        208,
+        128
       ]
     },
     {
       "parameters": {
         "jsCode": "// Construye asunto y cuerpo HTML con tabla.\nreturn $input.all().map(it => {\n  const j = it.json;\n  const fecha = new Date().toISOString();\n  const etiqueta = j.tipo === 'incidencia' ? 'Incidencia' : 'Servicio';\n  const html = `<h2>${j.prefijo} ${j.clave}</h2>\n<table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse\">\n<tr><th align=\"left\">${etiqueta}</th><td>${j.clave}</td></tr>\n<tr><th align=\"left\">Estado anterior</th><td>${j.anterior}</td></tr>\n<tr><th align=\"left\">Estado nuevo</th><td>${j.estado}</td></tr>\n<tr><th align=\"left\">Detalle</th><td>${j.detalle ?? ''}</td></tr>\n<tr><th align=\"left\">Fecha</th><td>${fecha}</td></tr></table>`;\n  return { json: { ...j, asunto: `${j.prefijo} ${j.clave} – ${j.estado}`, html } };\n});"
       },
-      "id": "e3002cec-be8a-320f-344c-05070c512243",
+      "id": "37330719-3943-414b-a727-e1d05948bb9a",
       "name": "Construir mensaje HTML",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1200,
-        -80
+        448,
+        0
       ]
     },
     {
       "parameters": {
         "fromEmail": "n8n@ucjc-cloudops.local",
-        "toEmail": "CAMBIAR_DESTINATARIO@example.com",
+        "toEmail": "fmeleromunoz@gmail.com",
         "subject": "={{ $json.asunto }}",
-        "emailFormat": "html",
         "html": "={{ $json.html }}",
         "options": {}
       },
-      "id": "2856cce4-a215-e489-fe8d-64314d15fb10",
+      "id": "b518c379-500d-4d51-930c-6ac030821d46",
       "name": "Enviar correo de aviso",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        1440,
-        -80
+        688,
+        0
       ],
+      "webhookId": "9e138bff-351b-4c0e-ba0c-13e37e33aed2",
       "credentials": {
         "smtp": {
-          "id": "",
-          "name": "SMTP clase"
+          "id": "pZ8ALMefSKZFu8tK",
+          "name": "SMTP account"
         }
       }
     },
@@ -291,16 +294,28 @@
       "parameters": {
         "jsCode": "// Respuesta al llamador: una entrada por item recibido (Email Send falla si no envía).\nreturn $('Detectar cambio de estado').all().map(it => ({\n  json: { clave: it.json.clave, notificado: it.json.notificar, motivo: it.json.motivo }\n}));"
       },
-      "id": "1d1629f6-f5c8-9be1-7f2b-17e1b6d0cee6",
+      "id": "6895fc40-6f9d-4479-97ad-f95f2dbc4cd0",
       "name": "Respuesta al llamador",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1680,
-        60
+        928,
+        144
       ]
     }
   ],
+  "pinData": {
+    "Recibir avisos": [
+      {
+        "json": {
+          "tipo": "estado",
+          "clave": "api-503",
+          "estado": "CAÍDO",
+          "detalle": "prueba"
+        }
+      }
+    ]
+  },
   "connections": {
     "Recibir avisos": {
       "main": [
@@ -423,12 +438,20 @@
       ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "9si0LCUWj4N1TGad",
+    "callerPolicy": "workflowsFromSameOwner"
   },
-  "pinData": {},
+  "versionId": "294f181d-8aa8-4f4d-bd72-742eee200dad",
   "meta": {
-    "templateCredsSetupCompleted": false
-  }
+    "instanceId": "7b730cd3d5ea2e096fa0beb99c5f0192bf9ae05dd0963c3b875f31de342f2bfa"
+  },
+  "nodeGroups": [],
+  "id": "OoWe7qapAkGBhwbh",
+  "tags": []
 }

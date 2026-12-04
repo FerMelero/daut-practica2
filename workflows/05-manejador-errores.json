@@ -4,68 +4,69 @@
     {
       "parameters": {
         "content": "## Manejador global de errores\nSolo recibe fallos y envía un correo.\n**No** llama al notificador ni a Google Sheets para evitar errores en cadena.",
-        "width": 460,
         "height": 140,
+        "width": 460,
         "color": 4
       },
-      "id": "c59d9bdd-88a2-7eb1-2405-26ac5f3f554a",
+      "id": "a3160f2b-08d1-4bcb-aa60-f07c45fcc5f0",
       "name": "Nota: anti-bucle",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        0,
-        -200
+        -240,
+        -96
       ]
     },
     {
       "parameters": {},
-      "id": "561cdd56-bc4c-50b6-9616-3e35353d6be0",
+      "id": "c89d144c-d47e-403f-82ff-d5f93c754c2e",
       "name": "Error Trigger",
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
       "position": [
-        0,
-        0
+        -240,
+        112
       ]
     },
     {
       "parameters": {
         "jsCode": "// Extrae el contexto del error. No llama a Sheets ni al notificador (anti-bucle).\nconst e = $input.first().json;\nconst ex = e.execution || {};\nconst wfName = (e.workflow && e.workflow.name) || 'desconocido';\nconst nodo = (ex.lastNodeExecuted) || (ex.error && ex.error.node && ex.error.node.name) || 'desconocido';\nconst mensaje = (ex.error && ex.error.message) || 'Sin mensaje';\nconst hora = new Date().toISOString();\nconst enlace = ex.url || 'No disponible (ejecución sin URL)';\nreturn [{ json: { workflow: wfName, nodo, mensaje, hora, enlace } }];"
       },
-      "id": "9c8a1932-64bc-9189-e238-5ac610abc291",
+      "id": "effec833-373b-41d4-8789-99382d344c0b",
       "name": "Extraer contexto del error",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        240,
-        0
+        0,
+        112
       ]
     },
     {
       "parameters": {
         "fromEmail": "n8n@ucjc-cloudops.local",
-        "toEmail": "CAMBIAR_DESTINATARIO@example.com",
+        "toEmail": "fmeleromunoz@gmail.com",
         "subject": "=[ERROR n8n] {{ $json.workflow }} – {{ $json.nodo }}",
-        "emailFormat": "html",
         "html": "=<h2>Error en n8n</h2><table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse\"><tr><th align=\"left\">Workflow</th><td>{{ $json.workflow }}</td></tr><tr><th align=\"left\">Nodo</th><td>{{ $json.nodo }}</td></tr><tr><th align=\"left\">Mensaje</th><td>{{ $json.mensaje }}</td></tr><tr><th align=\"left\">Hora</th><td>{{ $json.hora }}</td></tr><tr><th align=\"left\">Ejecución</th><td><a href=\"{{ $json.enlace }}\">{{ $json.enlace }}</a></td></tr></table>",
         "options": {}
       },
-      "id": "b49f9460-fa5d-acd7-84fe-cc16d37401c0",
+      "id": "2b12a9ca-70f6-4fa0-a49c-31cda78d05a0",
       "name": "Enviar correo de error",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        480,
-        0
+        240,
+        112
       ],
+      "webhookId": "236d8400-9655-4b17-b32f-4d6f396f340b",
       "credentials": {
         "smtp": {
-          "id": "",
-          "name": "SMTP clase"
+          "id": "pZ8ALMefSKZFu8tK",
+          "name": "SMTP account"
         }
       }
     }
   ],
+  "pinData": {},
   "connections": {
     "Error Trigger": {
       "main": [
@@ -90,12 +91,17 @@
       ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
   },
-  "pinData": {},
+  "versionId": "364bc120-e066-4e3e-bece-2751876f0be2",
   "meta": {
-    "templateCredsSetupCompleted": false
-  }
+    "instanceId": "7b730cd3d5ea2e096fa0beb99c5f0192bf9ae05dd0963c3b875f31de342f2bfa"
+  },
+  "nodeGroups": [],
+  "id": "9si0LCUWj4N1TGad",
+  "tags": []
 }
