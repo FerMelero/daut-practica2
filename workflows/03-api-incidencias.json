@@ -1,0 +1,952 @@
+{
+  "name": "03-api-incidencias",
+  "nodes": [
+    {
+      "id": "40c1751a-944b-41cc-a8e1-c90e2e16dbfc",
+      "name": "Recibir incidencia (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "incidencias",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode"
+      },
+      "webhookId": "a0e64b48-1201-4032-bbd2-b28cdc8edb93",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NoPBR9PX7TNgKeKN",
+          "name": "API Key incidencias"
+        }
+      }
+    },
+    {
+      "id": "25376c50-6b88-43bf-aa84-c5dedb3d6b54",
+      "name": "Validar incidencia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Revisa las 4 reglas del contrato y devuelve TODOS los errores a la vez.\n// reportado_por: aqui solo se valida el FORMATO (entero). Que exista (ids 1-10 en JSONPlaceholder) se comprueba despues: si no existe -> 422.\nconst entrada = $input.first().json;\nconst cuerpo = (entrada.body && typeof entrada.body === 'object' && !Array.isArray(entrada.body)) ? entrada.body : {};\nconst errores = [];\nif (typeof cuerpo.servicio !== 'string' || cuerpo.servicio.trim() === '') {\n  errores.push('servicio: obligatorio, debe ser un texto no vacío');\n}\nif (!['critica', 'alta', 'media', 'baja'].includes(cuerpo.severidad)) {\n  errores.push('severidad: debe ser critica, alta, media o baja');\n}\nif (typeof cuerpo.descripcion !== 'string' || cuerpo.descripcion.trim().length < 10) {\n  errores.push('descripcion: debe ser un texto de al menos 10 caracteres');\n}\nif (!Number.isInteger(cuerpo.reportado_por)) {\n  errores.push('reportado_por: debe ser un número entero (id de usuario de JSONPlaceholder, del 1 al 10)');\n}\nreturn [{ json: {\n  valido: errores.length === 0,\n  errores,\n  servicio: cuerpo.servicio,\n  severidad: cuerpo.severidad,\n  descripcion: cuerpo.descripcion,\n  reportado_por: cuerpo.reportado_por\n} }];"
+      }
+    },
+    {
+      "id": "a4fbabad-4c49-4528-a565-332595229315",
+      "name": "¿Datos válidos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valido }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "a8def572-7795-4dc3-b203-4a4908644ea6",
+      "name": "Consultar usuario en JSONPlaceholder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        780,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://jsonplaceholder.typicode.com/users/{{ $json.reportado_por }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "ba353561-d1d7-424d-84a4-a82344adc425",
+      "name": "Unir incidencia y responsable",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f-servicio",
+              "name": "servicio",
+              "value": "={{ $(\"Validar incidencia\").first().json.servicio }}",
+              "type": "string"
+            },
+            {
+              "id": "f-severidad",
+              "name": "severidad",
+              "value": "={{ $(\"Validar incidencia\").first().json.severidad }}",
+              "type": "string"
+            },
+            {
+              "id": "f-descripcion",
+              "name": "descripcion",
+              "value": "={{ $(\"Validar incidencia\").first().json.descripcion }}",
+              "type": "string"
+            },
+            {
+              "id": "f-reportado",
+              "name": "reportado_por",
+              "value": "={{ $(\"Validar incidencia\").first().json.reportado_por }}",
+              "type": "number"
+            },
+            {
+              "id": "f-responsable",
+              "name": "responsable",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "f-email",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a97539d8-492e-49be-9ed4-24794df79fb0",
+      "name": "Asignar SLA por severidad",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1300,
+        200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "critica",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.severidad }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "critica"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "alta",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.severidad }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "alta"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "media",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.severidad }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "media"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "baja",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.severidad }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "baja"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7be8bc63-6e00-4f64-b867-57d4af1ded98",
+      "name": "SLA crítica: 4 h",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        40
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sla-c",
+              "name": "sla_horas",
+              "value": 4,
+              "type": "number"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "281e2de8-04a8-4eac-a001-e8371471d1e1",
+      "name": "Reunir ramas de SLA",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1820,
+        240
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 4
+      }
+    },
+    {
+      "id": "225ad0e3-8631-4fb8-ab80-2083687d9e3d",
+      "name": "SLA alta: 8 h",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        180
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sla-a",
+              "name": "sla_horas",
+              "value": 8,
+              "type": "number"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "eedcae32-264e-4d4e-aca1-da3c4077f811",
+      "name": "SLA media: 24 h",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        320
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sla-m",
+              "name": "sla_horas",
+              "value": 24,
+              "type": "number"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a9248052-7686-49f7-9173-82885ed2660f",
+      "name": "SLA baja: 72 h",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        460
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sla-b",
+              "name": "sla_horas",
+              "value": 72,
+              "type": "number"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7b7e2704-df35-4da8-8ee2-7ea38a223e18",
+      "name": "Responder 422 o 502 (fallo del usuario)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1040,
+        360
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, errores: [ Number($json.error && $json.error.status) === 404 ? ('reportado_por: el usuario ' + $('Validar incidencia').first().json.reportado_por + ' no existe') : 'No se pudo consultar a JSONPlaceholder, inténtalo de nuevo más tarde' ] }) }}",
+        "options": {
+          "responseCode": "={{ Number($json.error && $json.error.status) === 404 ? 422 : 502 }}"
+        }
+      }
+    },
+    {
+      "id": "0a433c5a-c355-4592-883d-c5a3c8e05f7b",
+      "name": "Responder 400 (datos inválidos)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        460
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, errores: $json.errores }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "818363e2-b295-4834-8ef6-bdce6437831b",
+      "name": "Construir incidencia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Genera id, fechas ISO y estado inicial. $now usa la zona horaria configurada (Europe/Madrid).\nconst d = $input.first().json;\nconst ahora = $now;\nconst nnn = String(Math.floor(Math.random() * 1000)).padStart(3, '0');\nreturn [{ json: {\n  id: 'INC-' + ahora.toFormat('yyyyMMdd-HHmmss') + '-' + nnn,\n  creada: ahora.toISO(),\n  vence: ahora.plus({ hours: d.sla_horas }).toISO(),\n  servicio: d.servicio,\n  severidad: d.severidad,\n  descripcion: d.descripcion,\n  reportado_por: d.reportado_por,\n  responsable: d.responsable,\n  email: d.email,\n  sla_horas: d.sla_horas,\n  estado: 'ABIERTA'\n} }];"
+      }
+    },
+    {
+      "id": "829a6cde-6bf6-454e-968b-a43448501742",
+      "name": "Guardar incidencia en Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2340,
+        240
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1nAf51Nr-C3DwUqhtvX8-mLVPXrsWg-rIxf10EqUHffk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "incidencias"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.id }}",
+            "creada": "={{ $json.creada }}",
+            "vence": "={{ $json.vence }}",
+            "servicio": "={{ $json.servicio }}",
+            "severidad": "={{ $json.severidad }}",
+            "descripcion": "={{ $json.descripcion }}",
+            "reportado_por": "={{ $json.reportado_por }}",
+            "responsable": "={{ $json.responsable }}",
+            "email": "={{ $json.email }}",
+            "sla_horas": "={{ $json.sla_horas }}",
+            "estado": "={{ $json.estado }}"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "creada",
+              "displayName": "creada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "vence",
+              "displayName": "vence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "servicio",
+              "displayName": "servicio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "severidad",
+              "displayName": "severidad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "descripcion",
+              "displayName": "descripcion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reportado_por",
+              "displayName": "reportado_por",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "responsable",
+              "displayName": "responsable",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sla_horas",
+              "displayName": "sla_horas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "U2jQpJHKWbNKMVb3",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "aad6175d-e584-42f6-b813-39ea292cba89",
+      "name": "¿Severidad crítica?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2600,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $(\"Construir incidencia\").first().json.severidad }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "critica"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "a309a06a-4a82-4088-bd37-11d1167d95d4",
+      "name": "Avisar al notificador (sin esperar)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2860,
+        160
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "OoWe7qapAkGBhwbh",
+          "cachedResultName": "02-notificador"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tipo": "incidencia",
+            "clave": "={{ $(\"Construir incidencia\").first().json.id }}",
+            "estado": "={{ $(\"Construir incidencia\").first().json.estado }}",
+            "detalle": "={{ $(\"Construir incidencia\").first().json.servicio + \": \" + $(\"Construir incidencia\").first().json.descripcion + \" (vence \" + $(\"Construir incidencia\").first().json.vence + \", responsable \" + $(\"Construir incidencia\").first().json.responsable + \")\" }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tipo",
+              "displayName": "tipo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "clave",
+              "displayName": "clave",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "detalle",
+              "displayName": "detalle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "171c72dd-da83-462f-8ceb-70044d95e07d",
+      "name": "Responder 201 (incidencia creada)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3120,
+        240
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, id: $(\"Construir incidencia\").first().json.id, vence: $(\"Construir incidencia\").first().json.vence, responsable: $(\"Construir incidencia\").first().json.responsable }) }}",
+        "options": {
+          "responseCode": 201
+        }
+      }
+    },
+    {
+      "id": "7dc6768a-7ec0-40da-9040-8356b49e9fce",
+      "name": "Sticky Note fe1634be",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        208
+      ],
+      "parameters": {
+        "content": "## Zona 1: recepción y validación\nWebhook POST con Header Auth (X-API-Key). Si falta o es incorrecta, el propio nodo responde 403. El nodo Code devuelve todos los errores a la vez (400).",
+        "color": 4,
+        "width": 944,
+        "height": 384
+      }
+    },
+    {
+      "id": "8ee27d13-61d5-4cce-bc93-548df862ff99",
+      "name": "Sticky Note 9e9ee5d8",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        752,
+        -48
+      ],
+      "parameters": {
+        "content": "## Zona 2: enriquecimiento y SLA\nGET a JSONPlaceholder para obtener responsable y email. Si el usuario no existe sale por la salida de error (422). El Switch asigna las horas de SLA y el Merge (Append) reúne las ramas.",
+        "color": 5,
+        "width": 1200,
+        "height": 640
+      }
+    },
+    {
+      "id": "1762a55f-d598-4fca-bbd2-d5c5ee78e36a",
+      "name": "Sticky Note d89339ba",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2048,
+        64
+      ],
+      "parameters": {
+        "content": "## Zona 3: registro, aviso y respuesta\nSe guarda en la hoja incidencias. Si es crítica se llama al notificador (02) sin esperar. Respuesta 201 con id, vence y responsable.",
+        "color": 6,
+        "width": 1200,
+        "height": 304
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Recibir incidencia (POST)": {
+      "main": [
+        [
+          {
+            "node": "Validar incidencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar incidencia": {
+      "main": [
+        [
+          {
+            "node": "¿Datos válidos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Datos válidos?": {
+      "main": [
+        [
+          {
+            "node": "Consultar usuario en JSONPlaceholder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 400 (datos inválidos)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar usuario en JSONPlaceholder": {
+      "main": [
+        [
+          {
+            "node": "Unir incidencia y responsable",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 422 o 502 (fallo del usuario)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unir incidencia y responsable": {
+      "main": [
+        [
+          {
+            "node": "Asignar SLA por severidad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Asignar SLA por severidad": {
+      "main": [
+        [
+          {
+            "node": "SLA crítica: 4 h",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SLA alta: 8 h",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SLA media: 24 h",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SLA baja: 72 h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SLA crítica: 4 h": {
+      "main": [
+        [
+          {
+            "node": "Reunir ramas de SLA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reunir ramas de SLA": {
+      "main": [
+        [
+          {
+            "node": "Construir incidencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SLA alta: 8 h": {
+      "main": [
+        [
+          {
+            "node": "Reunir ramas de SLA",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "SLA media: 24 h": {
+      "main": [
+        [
+          {
+            "node": "Reunir ramas de SLA",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "SLA baja: 72 h": {
+      "main": [
+        [
+          {
+            "node": "Reunir ramas de SLA",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Construir incidencia": {
+      "main": [
+        [
+          {
+            "node": "Guardar incidencia en Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar incidencia en Sheets": {
+      "main": [
+        [
+          {
+            "node": "¿Severidad crítica?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Severidad crítica?": {
+      "main": [
+        [
+          {
+            "node": "Avisar al notificador (sin esperar)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 201 (incidencia creada)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avisar al notificador (sin esperar)": {
+      "main": [
+        [
+          {
+            "node": "Responder 201 (incidencia creada)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "9si0LCUWj4N1TGad",
+    "timezone": "Europe/Madrid"
+  },
+  "versionId": "f28ec189-cf99-4fc7-be5b-da268a4c8c8b",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "id": "ypniQ2p5MgeGciYs",
+  "tags": []
+}
