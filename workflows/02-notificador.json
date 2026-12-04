@@ -190,7 +190,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "id": "bcdde96e-b11b-d3d6-d406-988d3eb66dba",
       "name": "Prefijo crítico",
@@ -213,7 +214,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "id": "050e1687-25fa-1717-fbe0-ee953a17b93a",
       "name": "Prefijo aviso",
@@ -236,7 +238,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "id": "ec8d4fa9-d69e-8750-4df9-7a0c65b6ffe4",
       "name": "Prefijo recuperado",

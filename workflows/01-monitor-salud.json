@@ -379,7 +379,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "id": "983ab690-0f67-4124-cc2b-a3a4d6100eba",
       "name": "Marcar CAÍDO",
@@ -402,7 +403,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "id": "6391f655-97e2-f207-2ec4-1d99ad4a6ad7",
       "name": "Marcar DEGRADADO",
@@ -425,7 +427,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "id": "824c969f-a0fa-1d72-9d4c-c6a3b32c62e6",
       "name": "Marcar OK",
