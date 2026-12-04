@@ -23,7 +23,14 @@ Los datos compartidos viven en el libro de Google Sheets `n8n_practica2` (hojas 
 ```bash
 docker compose up -d   # n8n en http://localhost:5678
 ```
-Importar los JSON de `workflows/` y reasignar las credenciales (SMTP, Google Sheets, Header Auth). Hay que rellenar el destinatario de los correos (y un remitente que acepte el SMTP), el ID del libro de Sheets, elegir el workflow `02-notificador` en el nodo que lo llama y, en los Settings de 01–04, el **Error workflow** `05-manejador-errores`. Los IDs internos de los JSON son los de nuestra instancia y hay que reasignarlos al importar. Importar en este orden: 05, 02, 01.
+Importar los JSON de `workflows/` y reasignar las credenciales (SMTP, Google Sheets, Header Auth). Hay que rellenar el destinatario de los correos (y un remitente que acepte el SMTP), el ID del libro de Sheets, elegir el workflow `02-notificador` en el nodo que lo llama y, en los Settings de 01–04, el **Error workflow** `05-manejador-errores`. Los IDs internos de los JSON son los de nuestra instancia y hay que reasignarlos al importar. Importar en este orden: 05, 02, 01, 03, 04. n8n no deja enlazar un Error Workflow ni un sub-workflow que no esté publicado, así que hay que publicar 05 y 02 antes de enlazarlos en 01, 03 y 04.
+
+**API Key de la API (03).** La clave no está en ningún JSON. Se crea una credencial *Header Auth* con **Name** `X-API-Key` (el nombre de la cabecera, no el de la credencial) y como **Value** una clave generada, por ejemplo con `openssl rand -hex 16`. Se asigna al nodo Webhook del 03. Prueba rápida:
+```bash
+curl -i -X POST http://localhost:5678/webhook/incidencias \
+  -H "Content-Type: application/json" -H "X-API-Key: TU_CLAVE" \
+  -d '{"servicio":"api-posts","severidad":"critica","descripcion":"Responde con errores 500 desde las 08:00","reportado_por":3}'
+```
 
 ## 3. Workflows
 
@@ -57,10 +64,36 @@ Importar los JSON de `workflows/` y reasignar las credenciales (SMTP, Google She
 | Respuesta al llamador | Devuelve `{ notificado, motivo }` por cada item recibido. |
 
 ### 03-api-incidencias
-_Pendiente (Giordano)._
+| Nodo | Función |
+|---|---|
+| Recibir incidencia (POST) | Webhook `POST /incidencias` con Header Auth (`X-API-Key`) y respuesta mediante Respond to Webhook. Si falta la clave o es incorrecta, el propio nodo responde 403 sin entrar en el flujo. |
+| Validar incidencia | Code que revisa las cuatro reglas del contrato y devuelve todos los errores a la vez. |
+| ¿Datos válidos? | IF sobre `valido`: si es falso va a la respuesta 400. |
+| Responder 400 (datos inválidos) | Respond to Webhook, código 400 con `{ ok: false, errores: [...] }`. |
+| Consultar usuario en JSONPlaceholder | HTTP Request `GET /users/{reportado_por}` con timeout de 10 s y *Continue (using error output)*. |
+| Responder 422 o 502 (fallo del usuario) | Sale por la rama de error: 422 si el usuario no existe (404) y 502 si JSONPlaceholder falla por otra causa. |
+| Unir incidencia y responsable | Set que junta los cuatro campos del contrato con `responsable` (nombre) y `email` del usuario. |
+| Asignar SLA por severidad | Switch con una salida por severidad: crítica, alta, media y baja. |
+| SLA crítica: 4 h / alta: 8 h / media: 24 h / baja: 72 h | Cuatro Set que añaden `sla_horas`. |
+| Reunir ramas de SLA | Merge (Append) de cuatro entradas. |
+| Construir incidencia | Code que crea `id` (`INC-yyyyMMdd-HHmmss-NNN`), `creada` y `vence` en ISO 8601 y `estado = ABIERTA`. |
+| Guardar incidencia en Sheets | Append Row en la hoja `incidencias` con las 11 columnas mapeadas a mano. |
+| ¿Severidad crítica? | IF que decide si hay que avisar. |
+| Avisar al notificador (sin esperar) | Execute Workflow hacia 02 con `tipo = incidencia` y *Wait for Sub-Workflow Completion* desactivado. |
+| Responder 201 (incidencia creada) | Respond to Webhook, código 201 con `ok`, `id`, `vence` y `responsable`. |
 
 ### 04-informe-diario
-_Pendiente (Giordano)._
+| Nodo | Función |
+|---|---|
+| Programación diaria 08:00 / Ejecución manual (pruebas) | Los dos disparadores alimentan las dos lecturas. |
+| Leer hoja checks / Leer hoja incidencias | Google Sheets > Get Row(s), una por hoja, con *Always Output Data* para que el flujo no se detenga si una hoja está vacía. |
+| Unir checks e incidencias | Merge (Append) de las dos lecturas. |
+| Filtrar últimas 24 h | Code que conserva solo las filas de las últimas 24 h comparando instantes (`timestamp` o `creada`), y descarta las filas vacías. Si no queda ninguna, pasa un item `vacio`. |
+| Calcular métricas | Code (Run Once for All Items): un item por servicio (`checks`, `caidas`, `disponibilidad_pct`, `latencia_media_ms`, `latencia_p95_ms`, `estado_actual`) y un último item con el resumen de incidencias y el `estado_global`. |
+| Solo filas de servicio | Filter que deja fuera el item de resumen para que no aparezca en el CSV. |
+| Generar CSV | Convert to File (CSV) llamado `informe_AAAA-MM-DD.csv`, con una fila por servicio. |
+| Construir informe HTML | Code que genera el asunto y el cuerpo HTML (tabla con colores y bloque de incidencias) y conserva el CSV como adjunto. |
+| Enviar informe por correo | Email Send con asunto `Informe de operaciones – AAAA-MM-DD – <estado global>` y el CSV adjunto. |
 
 ### 05-manejador-errores
 | Nodo | Función |
@@ -78,6 +111,14 @@ No usa el notificador ni Google Sheets, para que un fallo del propio manejador n
 - **Estado en Static Data y no en Sheets.** Es más sencillo y no añade una hoja ni llamadas externas. La limitación es que solo persiste en ejecuciones no manuales.
 - **Respuesta del 02 construida desde el nodo de detección.** El nodo final recompone la lista con el resultado de cada item, de modo que el llamador recibe siempre una respuesta por servicio, haya habido aviso o no.
 - **Manejador de errores sin dependencias (05).** Solo envía correo.
+- **403 lo responde el Webhook (03).** Con Header Auth el propio nodo rechaza las peticiones sin clave o con clave mala, así que no hay nodos de comprobación ni rama propia para ese caso.
+- **`reportado_por`: formato en el Code, existencia en JSONPlaceholder (03).** El Code solo comprueba que sea un entero; que el usuario exista lo decide la llamada HTTP. Alternativa descartada: validar el rango 1-10 en el Code, porque entonces el 99 daría 400 y no el 422 que pide T7.
+- **Switch con cuatro Set y Merge para el SLA (03).** Se podría resolver con un único Set y un mapa de horas, pero Switch + Merge, como pide el enunciado, deja las horas visibles en el canvas y cada severidad en su propia rama.
+- **El aviso crítico no espera al 02 (03).** La incidencia ya está guardada cuando se avisa, así que la API responde 201 aunque el aviso falle: el nodo está configurado para continuar por su salida normal si da error.
+- **Filtro de 24 h en un Code y no en un Filter (04).** Las fechas son ISO 8601 con desfase (los checks antiguos llevan `-05:00`), y el Code las compara como instantes en vez de como texto. Además puede devolver un item `vacio` para que el informe se envíe también sin datos, cosa que un Filter no hace (con 0 items la cadena se detiene).
+- **Convert to File en lugar de Spreadsheet File (04).** El nodo *Spreadsheet File* ya no existe en n8n 2.x; Convert to File (CSV) hace lo mismo.
+- **El HTML se construye después del CSV (04).** Así el Code lee los datos de *Calcular métricas* y reutiliza el CSV como binario adjunto, sin necesitar un Merge para juntar el HTML con el fichero.
+- **Percentil 95 con aritmética entera (04).** El rango más cercano es `ceil(95 · n / 100)`; con enteros se evita el error de coma flotante de `0.95 · n`.
 
 ## 5. Respuestas a las preguntas del enunciado
 
@@ -89,7 +130,7 @@ Según n8n, Static Data solo se guarda en ejecuciones no manuales (las que lanza
 Observación en nuestra instancia: al ejecutar el 01 a mano, el 02 se llama como sub-workflow y sí llegó a guardar el estado entre ejecuciones (la segunda ejecución manual no envió correos, y al cambiar el umbral se enviaron `[RECUPERADO]` y `[AVISO]` con el estado anterior correcto).
 
 ### Parte 3: 422 frente a 400
-_Pendiente (Giordano)._
+El 400 es para una petición mal formada o que incumple el contrato (faltan campos, un tipo o un formato es incorrecto), mientras que un `reportado_por` inexistente cumple el contrato (es un entero) y el servidor lo entiende, pero no puede procesarlo porque referencia un usuario que no existe, y eso es justo lo que significa 422 (*Unprocessable Entity*).
 
 ### Parte 5: salida de error frente a Error Workflow
 La salida de error de un nodo gestiona un fallo previsto en un punto concreto: el flujo sigue ejecutándose y se decide qué hacer con ese caso (en el monitor, anotar que un servicio está CAÍDO). El Error Workflow es una red de seguridad global para fallos inesperados: el workflow que falla se detiene y se avisa a una persona con el contexto. La salida de error conviene cuando el error forma parte del negocio y el flujo debe continuar; el Error Workflow, cuando el fallo no estaba previsto y hay que enterarse.
@@ -102,7 +143,14 @@ La salida de error de un nodo gestiona un fallo previsto en un punto concreto: e
 - **Rebote de correo a `example.com`.** El destinatario conservaba el marcador de posición del JSON; se sustituyó por el correo real.
 - **El Error Workflow no se disparaba al probar.** Con *Execute step* o *Execute workflow* (ejecución manual) no se activa. Hay que publicar el workflow de prueba y dejar que lo lance el Schedule.
 - **No se veía el estado anterior en el primer ciclo del anti-spam.** El 02 conservaba el estado de pruebas previas; se vació `staticData.estados` una vez antes de activar el 01.
-- **Zona horaria.** El n8n de pruebas usaba America/New_York por defecto, y los timestamps salían con horas de diferencia. Hay que fijar `GENERIC_TIMEZONE=Europe/Madrid` y la zona en los Settings de cada workflow.
+- **Zona horaria.** El n8n de pruebas usaba America/New_York por defecto, y los timestamps salían con horas de diferencia. Hay que fijar `GENERIC_TIMEZONE=Europe/Madrid` y la zona en los Settings de cada workflow. Las filas antiguas de `checks` conservan el desfase `-05:00`, por eso el 04 compara instantes y no texto.
+- **El enunciado se contradice con T7.** Pide `reportado_por` entre 1 y 10 en la validación y, a la vez, que el 99 dé 422. Se resolvió validando solo el formato en el Code y dejando la existencia a JSONPlaceholder.
+- **T7 devolvía 502 en vez de 422.** La rama de error del HTTP Request trae el código en `error.status` (y en `details.httpCode`), no en `error.httpCode`, que no existe. Con el campo correcto, el 404 da 422 y cualquier otro fallo da 502.
+- **403 con la clave bien puesta.** En la credencial Header Auth el campo **Name** es el nombre de la cabecera (`X-API-Key`). Se había escrito ahí el nombre de la credencial, y con eso cualquier petición real habría dado 403.
+- **No se podía publicar el 03 ni enlazar el Error Workflow.** n8n exige que el sub-workflow llamado (02) y el Error Workflow (05) estén publicados. Se publicaron antes.
+- **Credencial de Google Sheets desconectada otra vez.** n8n pedía reconectarla al leer la hoja. Se solucionó con *Disconnect* y *Sign in with Google* usando la cuenta con la que se comparte el libro, y se comprobó listando las hojas desde n8n.
+- **Probar el informe sin datos sin borrar la hoja.** Se añadió un filtro temporal que no coincide con nada en las dos lecturas (la hoja devuelve 0 filas, como una hoja con solo cabecera), se ejecutó y se quitó.
+- **Mailtrap gratis solo guarda los últimos 10 correos.** Hay que hacer las capturas justo después de cada prueba.
 
 ## 7. Reparto de trabajo
 - **Fernando (FerMelero):** entorno, 05-manejador-errores, 02-notificador y 01-monitor-salud.
