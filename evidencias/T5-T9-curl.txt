@@ -1,0 +1,60 @@
+Pruebas de la API de incidencias (03-api-incidencias)
+Fecha: 2026-12-04, n8n en local, workflow publicado.
+URL de producción: http://localhost:5678/webhook/incidencias
+La clave real se ha sustituido por TU_CLAVE.
+
+### T5: sin cabecera X-API-Key (esperado 403)
+$ curl -i -X POST http://localhost:5678/webhook/incidencias \
+    -H "Content-Type: application/json" \
+    -d '{"servicio":"api-posts","severidad":"critica","descripcion":"Responde con errores 500 desde las 08:00","reportado_por":3}'
+HTTP/1.1 403 Forbidden
+Authorization data is wrong!
+
+### T5b: con clave incorrecta (esperado 403)
+$ curl -i -X POST http://localhost:5678/webhook/incidencias \
+    -H "Content-Type: application/json" -H "X-API-Key: clave-incorrecta" \
+    -d '{"servicio":"api-posts","severidad":"media","descripcion":"Texto de prueba suficientemente largo","reportado_por":3}'
+HTTP/1.1 403 Forbidden
+Authorization data is wrong!
+
+### T6: datos inválidos (esperado 400 con 2 errores)
+$ curl -i -X POST http://localhost:5678/webhook/incidencias \
+    -H "Content-Type: application/json" -H "X-API-Key: TU_CLAVE" \
+    -d '{"servicio":"api-posts","severidad":"urgente","descripcion":"corta","reportado_por":3}'
+HTTP/1.1 400 Bad Request
+{"ok":false,"errores":["severidad: debe ser critica, alta, media o baja","descripcion: debe ser un texto de al menos 10 caracteres"]}
+
+### T6b: reportado_por que no es un entero (esperado 400)
+$ curl -i -X POST http://localhost:5678/webhook/incidencias \
+    -H "Content-Type: application/json" -H "X-API-Key: TU_CLAVE" \
+    -d '{"servicio":"api-posts","severidad":"alta","descripcion":"Texto de prueba suficientemente largo","reportado_por":"tres"}'
+HTTP/1.1 400 Bad Request
+{"ok":false,"errores":["reportado_por: debe ser un número entero (id de usuario de JSONPlaceholder, del 1 al 10)"]}
+
+### T7: usuario inexistente (esperado 422)
+$ curl -i -X POST http://localhost:5678/webhook/incidencias \
+    -H "Content-Type: application/json" -H "X-API-Key: TU_CLAVE" \
+    -d '{"servicio":"api-posts","severidad":"alta","descripcion":"Texto de prueba suficientemente largo","reportado_por":99}'
+HTTP/1.1 422 Unprocessable Entity
+{"ok":false,"errores":["reportado_por: el usuario 99 no existe"]}
+
+### T8: incidencia válida, severidad media (esperado 201, vence a 24 h, sin correo)
+$ curl -i -X POST http://localhost:5678/webhook/incidencias \
+    -H "Content-Type: application/json" -H "X-API-Key: TU_CLAVE" \
+    -d '{"servicio":"api-posts","severidad":"media","descripcion":"Latencia alta intermitente en el listado de posts","reportado_por":3}'
+HTTP/1.1 201 Created
+{"ok":true,"id":"INC-20261204-175705-621","vence":"2026-12-05T17:57:05.856+01:00","responsable":"Clementine Bauch"}
+
+### T9: incidencia válida, severidad crítica (esperado 201, vence a 4 h, correo [CRÍTICO])
+$ curl -i -X POST http://localhost:5678/webhook/incidencias \
+    -H "Content-Type: application/json" -H "X-API-Key: TU_CLAVE" \
+    -d '{"servicio":"api-posts","severidad":"critica","descripcion":"La API responde con errores 500 desde las 08:00","reportado_por":3}'
+HTTP/1.1 201 Created
+{"ok":true,"id":"INC-20261204-175710-186","vence":"2026-12-04T21:57:10.991+01:00","responsable":"Clementine Bauch"}
+
+### Filas resultantes en la hoja "incidencias" (T8 y T9)
+id                       creada                         vence                          servicio   severidad  reportado_por  responsable       email               sla_horas  estado
+INC-20261204-175705-621  2026-12-04T17:57:05.856+01:00  2026-12-05T17:57:05.856+01:00  api-posts  media      3              Clementine Bauch  Nathan@yesenia.net  24         ABIERTA
+INC-20261204-175710-186  2026-12-04T17:57:10.991+01:00  2026-12-04T21:57:10.991+01:00  api-posts  critica    3              Clementine Bauch  Nathan@yesenia.net  4          ABIERTA
+
+Solo T9 envió correo (evidencias/T9-correo-critico.png); la ejecución del 02-notificador fue una sola.
