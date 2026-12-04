@@ -85,7 +85,8 @@ No usa el notificador ni Google Sheets, para que un fallo del propio manejador n
 Con *Never Error* activado, una respuesta HTTP 503 se considera una respuesta válida del servidor, no un fallo del nodo, así que no hay nada que reintentar y se hace 1 solo intento. El dominio roto no llega a recibir respuesta HTTP: es un error de red (DNS) y el nodo lo trata como fallo, por lo que *Retry On Fail* lo reintenta 3 veces con 1000 ms de espera antes de sacarlo por la salida de error. _(Comprobado en Executions; captura pendiente.)_
 
 ### Parte 2: ejecución manual y Static Data
-Static Data solo se guarda en ejecuciones no manuales (las que lanza un trigger con el workflow activo). En una ejecución manual, el estado anterior de cada servicio nunca se persiste, así que cada ejecución es «la primera vez» y notifica todo lo que no esté OK. Para probar el anti-spam hay que activar el workflow y dejar que el Schedule se dispare varias veces.
+Según n8n, Static Data solo se guarda en ejecuciones no manuales (las que lanza un trigger con el workflow activo). Al probar un workflow a mano con *Execute workflow*, el estado anterior de cada clave no se conserva entre pruebas, así que cada ejecución es «la primera vez» y parece que notifica todo lo que no está OK. Para probar el anti-spam de verdad hay que activar el 01 y dejar que el Schedule se dispare varias veces.
+Observación en nuestra instancia: al ejecutar el 01 a mano, el 02 se llama como sub-workflow y sí llegó a guardar el estado entre ejecuciones (la segunda ejecución manual no envió correos, y al cambiar el umbral se enviaron `[RECUPERADO]` y `[AVISO]` con el estado anterior correcto).
 
 ### Parte 3: 422 frente a 400
 _Pendiente (Giordano)._

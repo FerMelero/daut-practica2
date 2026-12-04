@@ -5,7 +5,7 @@
 | T1 | Monitor, ciclo completo | Ejecutar 01 manualmente | 6 filas en checks: 2 OK, 1 DEGRADADO, 3 CAÍDO | OK: 6 filas (api-posts y api-chuck OK, api-lenta DEGRADADO con 2514 ms, api-503, api-404 y dominio-roto CAÍDO) | `evidencias/T1-hoja-checks.png` |
 | T2 | Reintentos | Revisar Executions de dominio-roto | 3 intentos; el 503 no se reintenta | | |
 | T3 | Anti-spam | Activar 01 y esperar 3 ciclos | 4 avisos en el primero, 0 en el segundo y el tercero | | |
-| T4 | Recuperación | Cambiar la URL de api-503 por una válida | 1 aviso [RECUPERADO] | | |
+| T4 | Recuperación | Cambiar la URL de api-503 por una válida | 1 aviso [RECUPERADO] | Probado de forma equivalente subiendo `umbral_ms` a 5000: api-lenta pasa de DEGRADADO a OK y llega `[RECUPERADO] api-lenta – OK` (estado anterior DEGRADADO). Al restaurar 1500 llega `[AVISO] api-lenta – DEGRADADO`. | `evidencias/T4-correos-recuperado-y-aviso.png` |
 | T5 | API sin clave | curl sin cabecera X-API-Key | 403 | | |
 | T6 | API con datos inválidos | severidad "urgente" y descripcion "corta" | 400 con 2 errores | | |
 | T7 | API con usuario inexistente | reportado_por: 99 | 422 | | |
