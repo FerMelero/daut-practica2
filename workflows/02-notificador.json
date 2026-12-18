@@ -304,18 +304,7 @@
       ]
     }
   ],
-  "pinData": {
-    "Recibir avisos": [
-      {
-        "json": {
-          "tipo": "estado",
-          "clave": "api-503",
-          "estado": "CAÍDO",
-          "detalle": "prueba"
-        }
-      }
-    ]
-  },
+  "pinData": {},
   "connections": {
     "Recibir avisos": {
       "main": [
